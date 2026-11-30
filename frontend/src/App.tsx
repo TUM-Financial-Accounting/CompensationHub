@@ -183,7 +183,7 @@ function Account({ user }: { user: User }) {
           {user.name}
           {user.admin && <span className="badge">Admin</span>}
         </span>
-        <span className="account-email">{user.email}</span>
+        <span className="account-email">{user.username}</span>
       </span>
       <form method="post" action="/api/auth/logout">
         <button type="submit" className="icon-button" aria-label="Sign out" title="Sign out">
@@ -279,7 +279,7 @@ function SidebarContent({ route, active, sections, subViews, onAdd, account, adm
   )
 }
 
-/** Signed out, or opening a link from an admin (?invite=…), the sign-in page; the dashboard and
+/** Signed out, or opening the server log's link for a first admin (?invite=…), the sign-in page; the dashboard and
  *  its data requests start only after sign-in. */
 export default function App() {
   const session = useApi<Session>('/auth/me')

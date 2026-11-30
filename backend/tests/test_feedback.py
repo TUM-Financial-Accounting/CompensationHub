@@ -55,10 +55,10 @@ def test_post_round_trips(monkeypatch):
 def test_five_posts_a_day_except_for_admins(monkeypatch):
     from app import auth, main
     monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
-    monkeypatch.setattr(auth, "user", lambda r: {"email": "limit@test", "name": "L", "admin": False})
+    monkeypatch.setattr(auth, "user", lambda r: {"username": "limit@test", "name": "L", "admin": False})
     with main.feedback_db() as db:
         db.execute("DELETE FROM feedback WHERE email = 'limit@test'")
     codes = [client.post("/api/feedback", json={"body": f"post {i}"}).status_code for i in range(6)]
     assert codes == [200] * 5 + [429]
-    monkeypatch.setattr(auth, "user", lambda r: {"email": "limit@test", "name": "L", "admin": True})
+    monkeypatch.setattr(auth, "user", lambda r: {"username": "limit@test", "name": "L", "admin": True})
     assert client.post("/api/feedback", json={"body": "admin"}).status_code == 200

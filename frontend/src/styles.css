@@ -636,7 +636,6 @@ pre.header-line { margin: 0; padding: 10px 12px; font: 0.8rem/1.5 var(--font-mon
 .signin-card .callout { width: 100%; text-align: left; }
 .signin-button { width: 100%; justify-content: center; gap: 10px; min-height: 42px; text-decoration: none; }
 .signin-form { display: grid; gap: 14px; width: 100%; text-align: left; }
-.signin-switch { margin: 0; font-size: 0.875rem; color: var(--muted); }
 .signin-note { display: grid; gap: 4px; color: var(--muted); font-size: 0.75rem; line-height: 1.45; text-wrap: balance; }
 .signin-note p { margin: 0; }
 
@@ -656,4 +655,4 @@ pre.header-line { margin: 0; padding: 10px 12px; font: 0.8rem/1.5 var(--font-mon
 .account-actions { display: flex; gap: 16px; justify-content: flex-end; white-space: nowrap; }
 .link-box { display: grid; gap: 10px; max-width: 640px; margin-top: 16px; padding: 14px; border: 1px solid var(--rule); border-radius: var(--r); background: var(--surface-2); }
 .link-box p { margin: 0; font-size: 0.875rem; }
-.link-box input { font-family: var(--font-mono); font-size: 0.8rem; }
+.link-box input, .link-box textarea { font-family: var(--font-mono); font-size: 0.8rem; }

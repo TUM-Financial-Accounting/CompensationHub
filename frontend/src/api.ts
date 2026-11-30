@@ -443,16 +443,14 @@ export interface FeedbackPost { id: number; author: string; body: string; create
 
 // ------------------------------------------------------------------ sign-in
 
-/** `email` is '' for the local admin when sign-in is off; `admin`: in ADMIN_EMAILS. */
-export interface User { email: string; name: string; admin: boolean }
+/** `username` is '' for the local admin when sign-in is off; `admin`: in ADMIN_USERS or given the admin role in the app. */
+export interface User { username: string; name: string; admin: boolean }
 /** `user` is null when signed out; `login` is false when sign-in is off (everyone is the local admin). */
 export interface Session { user: User | null; login: boolean }
-/** `active`: has a password; false for an admin who has not used the server log's link yet. */
-export interface Account { email: string; name: string; active: boolean; admin: boolean; created: string }
-/** `link`: path with the one-time token, /?invite=… */
-export interface PasswordLink { link: string; expires: string }
+/** `active`: has a password (false for an ADMIN_USERS admin who has not used the server log's link);
+ *  `fixed`: admin from ADMIN_USERS, set on the server, not changed in the app. */
+export interface Account { username: string; name: string; active: boolean; admin: boolean; fixed: boolean; created: string }
 
-/** The signed-in user (cached with the other responses; App loads it before any view). */
 export const useUser = () => useApi<Session>('/auth/me').data?.user ?? null
 
 // ------------------------------------------------------------------ assistant
@@ -495,7 +493,7 @@ export const clearCache = () => {
 }
 
 /** POST or DELETE with a JSON body; rejects with the backend's error message. */
-export async function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function send<T>(method: 'POST' | 'PATCH' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const r = await fetch(`/api${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },

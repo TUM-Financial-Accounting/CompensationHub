@@ -25,16 +25,16 @@ The assistant needs an LLM: copy `backend/.env.example` to `backend/.env` and ad
 Morpheus key, or run a local Ollama model ([`docs/assistant.md`](docs/assistant.md#configuration)).
 
 **Sign-in** is off until `SECRET_KEY` is set: locally every visitor is an admin. With it on (it
-also needs `DATABASE_URL`), every page and API route needs a signed-in user, and only the
-addresses in `ADMIN_EMAILS` can add data, mark feedback as done and manage accounts; others post at
-most 5 feedback posts a day. Anyone can register with email and password, with no outside
-service and no email check. Admins see every account on the **Accounts** page and remove accounts
-(signed out within a minute); for a forgotten password they make a one-time password link and send
-it themselves (copy it, or *Write email* opens their own mail program). Each admin gets an account
-at startup, so nobody else can register that address, and an admin without a password finds a
-link in the server log (`Choose the password of admin …`). Add an address to `ADMIN_EMAILS` only
-once you know its account is that person's. Passwords are scrypt hashes in Postgres; the session is
-a signed, http-only cookie for 7 days (`backend/app/auth.py`).
+also needs `DATABASE_URL` and `ADMIN_USERS`), every page and API route needs a signed-in user, and
+only admins can add data, mark feedback as done and manage accounts; users post at most 5 feedback
+posts a day. Nobody registers: admins make accounts on the **Accounts** page (username, password,
+role) and send the details to the person themselves; the sign-in page tells visitors without an
+account to write to Lino or Erin. For a forgotten password an admin sets a new one (the old
+sessions end); admins also change roles and remove accounts (signed out within a minute). People
+cannot change their own password. The first admins are the usernames in `ADMIN_USERS`, fixed on
+the server: each gets an account at startup, and one without a password finds a one-time link in
+the server log (`Choose the password of admin …`). Passwords are scrypt hashes in Postgres; the
+session is a signed, http-only cookie for 7 days (`backend/app/auth.py`).
 
 **On a phone on the same Wi-Fi:** start the dashboard with `npm run dev -- --host` and open the
 Network URL it prints in Safari or Chrome. The Vite dev server forwards `/api` to the backend, so
@@ -43,7 +43,7 @@ turn sign-in on or start the backend with `READ_ONLY=1` to switch off the write 
 **+ Add data**.
 
 **Hosted (Railway):** one service built from the `Dockerfile` (settings in `railway.json`) plus a
-Postgres with `DATABASE_URL=${{Postgres.DATABASE_URL}}`, and `SECRET_KEY` and `ADMIN_EMAILS` (the
+Postgres with `DATABASE_URL=${{Postgres.DATABASE_URL}}`, and `SECRET_KEY` and `ADMIN_USERS` (the
 image refuses to start without sign-in). Deploy from the repo root with `railway up --no-gitignore`
 (uploads the git-ignored `data/raw/`). A deploy goes live only once `/api/health` answers, so a
 broken build leaves the previous one running. Rows saved with **+ Add data** on the hosted copy
@@ -72,7 +72,7 @@ backend/app/forecast.py  pay prediction: fourteen models, seven pay items, backt
 backend/app/redflags.py  red flags: four rules, five detectors, planted-anomaly test
 backend/app/entry.py     Add data form: tables, save with rebuild check, plausibility check
 backend/app/assistant.py LLM assistant: providers, tools, loop, number check
-backend/app/auth.py      register and sign in: accounts, passwords, session cookie, admins
+backend/app/auth.py      sign in: accounts made by admins, passwords, session cookie, roles
 backend/app/main.py      JSON API, one route per dashboard view
 backend/app/schemas.py   response models (mirrored in frontend/src/api.ts)
 backend/tests/           pytest: panel, peers, forecast, red flags, entry, assistant, sign-in, feedback
@@ -95,8 +95,8 @@ Every route needs a signed-in user when sign-in is on, except `/api/auth/*` and 
 
 | Route | Serves |
 |---|---|
-| `POST /api/auth/register`, `/api/auth/signin`, `/api/auth/password`, `/api/auth/logout`, `GET /api/auth/me` | register; sign in; choose a new password with a link; sign out; who is signed in and whether they are an admin |
-| `GET /api/auth/accounts`, `POST /api/auth/accounts/{email}/link`, `DELETE /api/auth/accounts/{email}` | every account; a one-time password link (7 days); remove an account (admins) |
+| `POST /api/auth/signin`, `/api/auth/password`, `/api/auth/logout`, `GET /api/auth/me` | sign in; choose a first admin's password with the server log's link; sign out; who is signed in and whether they are an admin |
+| `GET /api/auth/accounts`, `POST /api/auth/accounts`, `PATCH /api/auth/accounts/{username}`, `DELETE /api/auth/accounts/{username}` | every account; make one (username, name, password, role); set a new password or the role; remove one (admins; roles and removal not for `ADMIN_USERS`) |
 | `GET /api/summary` | headline numbers, DAX CEO pay quantiles per year |
 | `GET /api/trends?scope=dax\|all` | (shown on the Overview) pay level by role, pay mix, CEO premium, opt-out rate |
 | `GET /api/firms`, `/api/firms/{id}` | company list; one company's years, executives, plan design |

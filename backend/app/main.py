@@ -1,7 +1,7 @@
 """HTTP API over the harmonised panel: one read route per dashboard view, plus the Add data form
 (the only routes that write the panel: admins only, and off when READ_ONLY is set), feedback posts
 (kept in Postgres at DATABASE_URL) and the assistant. Every /api route needs a signed-in user
-(auth.py: email and password, by invitation) except sign-in itself and the health check.
+(auth.py: username and password, accounts made by admins) except sign-in itself and the health check.
 
 Pay statistics use full-year executives (≥ 360 days in office) so that joiners, leavers and
 CEO hand-overs do not drag medians down. `scope=dax` restricts to DAX firm-years, the only
@@ -735,7 +735,7 @@ def add_rows(body: s.Changes, user: dict = Depends(auth.admin)):
     writable()
     changes = changes_of(body)
     try:
-        return {"added": entry.add(changes, user["email"])}
+        return {"added": entry.add(changes, user["username"])}
     except Exception as e:  # validation or the panel build: the files are already restored
         raise HTTPException(422, str(e)) from e
 
@@ -761,7 +761,7 @@ def delete_row(table_id: str, index: int, user: dict = Depends(auth.admin)):
     writable()
     t = data_table(table_id)
     try:
-        entry.delete(t, index, user["email"])
+        entry.delete(t, index, user["username"])
     except Exception as e:
         raise HTTPException(422, str(e)) from e
     return entry.describe(t)
@@ -776,7 +776,7 @@ FEEDBACK_TABLE = """CREATE TABLE IF NOT EXISTS feedback (
     created timestamptz NOT NULL DEFAULT now());
 ALTER TABLE feedback ADD COLUMN IF NOT EXISTS reply_to int REFERENCES feedback ON DELETE CASCADE;
 ALTER TABLE feedback ADD COLUMN IF NOT EXISTS done boolean NOT NULL DEFAULT false;
-ALTER TABLE feedback ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '';
+ALTER TABLE feedback ADD COLUMN IF NOT EXISTS email text NOT NULL DEFAULT '';  -- the author's username
 CREATE TABLE IF NOT EXISTS feedback_photo (
     id serial PRIMARY KEY,
     post int NOT NULL REFERENCES feedback ON DELETE CASCADE,
@@ -829,7 +829,7 @@ def post_feedback(body: s.NewFeedback, request: Request):
     with feedback_db() as db:
         if not user["admin"]:  # ponytail: two posts at the same moment can both pass the count
             n = db.execute("SELECT count(*) AS n FROM feedback WHERE email = %s AND created > now() - interval '1 day'",
-                           (user["email"],)).fetchone()["n"]
+                           (user["username"],)).fetchone()["n"]
             if n >= FEEDBACK_PER_DAY:
                 raise HTTPException(429, f"At most {FEEDBACK_PER_DAY} posts a day: try again tomorrow.")
         if body.reply_to is not None:
@@ -837,7 +837,7 @@ def post_feedback(body: s.NewFeedback, request: Request):
             if parent is None or parent["reply_to"] is not None:
                 raise HTTPException(422, "Replies go to an existing post, not to another reply.")
         post = db.execute("INSERT INTO feedback (author, email, body, reply_to) VALUES (%s, %s, %s, %s) RETURNING *",
-                          (user["name"], user["email"], body.body, body.reply_to)).fetchone()
+                          (user["name"], user["username"], body.body, body.reply_to)).fetchone()
         post["photos"] = [db.execute("INSERT INTO feedback_photo (post, type, data) VALUES (%s, %s, %s) RETURNING id",
                                      (post["id"], p.type, p.data)).fetchone()["id"] for p in body.photos]
         return post

@@ -946,9 +946,9 @@ class FeedbackDone(BaseModel):
 
 
 class User(BaseModel):
-    email: str               # '' for the local admin when sign-in is off
+    username: str            # '' for the local admin when sign-in is off
     name: str
-    admin: bool              # email is in ADMIN_EMAILS
+    admin: bool              # in ADMIN_USERS or given the admin role in the app
 
 
 class Session(BaseModel):
@@ -956,38 +956,40 @@ class Session(BaseModel):
     login: bool              # sign-in is on (SECRET_KEY set); off, everyone is the local admin
 
 
-Email = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=254,
-                                         pattern=r"^[^@\s]+@[^@\s]+$")]
+Username = Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, min_length=1, max_length=100,
+                                            pattern=r"^[A-Za-z0-9._@-]+$")]  # checked before to_lower
 Password = Annotated[str, StringConstraints(min_length=8, max_length=200)]
 
 
 class SignIn(BaseModel):
-    email: Email
+    username: Annotated[str, StringConstraints(strip_whitespace=True, to_lower=True, max_length=100)]
     password: Annotated[str, StringConstraints(max_length=200)]
 
 
-class Register(BaseModel):
-    email: Email
-    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+class NewAccount(BaseModel):
+    username: Username       # letters, digits and . _ @ -; an email address works too
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""  # shown on feedback; '' = username
     password: Password
+    admin: bool = False
+
+
+class AccountChange(BaseModel):
+    password: Password | None = None  # a new password; the account's sessions end
+    admin: bool | None = None
 
 
 class NewPassword(BaseModel):
-    link: str                # the token from a password link (?invite=…)
+    link: str                # the token from the server log's link (?invite=…)
     password: Password
 
 
 class Account(BaseModel):
-    email: str
+    username: str
     name: str
-    active: bool             # has a password; False for an admin who has not used the log's link
-    admin: bool              # email is in ADMIN_EMAILS
+    active: bool             # has a password; False for an ADMIN_USERS admin who has not used the log's link
+    admin: bool              # in ADMIN_USERS or given the admin role in the app
+    fixed: bool              # in ADMIN_USERS: an admin set on the server, not changed in the app
     created: datetime
-
-
-class PasswordLink(BaseModel):
-    link: str                # path with the one-time token: /?invite=…
-    expires: datetime
 
 
 # --------------------------------------------------------------------------- assistant

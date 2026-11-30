@@ -64,10 +64,10 @@ sets the default; without it the first model with a key is used.
 | `morpheus` | `MORPHEUS_API_KEY` (morpheus.cit.tum.de → Profile → Settings → Account; personal key, for School of Computation students and staff) | [CIT docs](https://wiki.ito.cit.tum.de/bin/view/CIT/ITO/Docs/Services/LLM%20%2F%20KI%20(Morpheus)/): Open WebUI, OpenAI-compatible under `https://morpheus.cit.tum.de/api/v1`. Models (Oct 2026): `google/gemma-4-31B-it` and `cyankiwi/Qwen3.8-Flash-Next-AWQ-INT4`, both with tool calling; the current list is at `/api/v1/models`. Still in testing; the CIT states that no request data goes to model providers. Tested 21 Oct 2026: both models call tools natively; Qwen answers in about 10 s, Gemma in about 75 s. |
 | `ollama` | none | not in the default list; for a model on this machine or a chair server: add e.g. `ollama:qwen3:8b` to `LLM_MODELS` and set `OLLAMA_BASE_URL` if the server is elsewhere. Pick a model with tool calling. |
 
-Saving rows is for admins (`ADMIN_EMAILS`, see the README's sign-in paragraph); everyone signed in
+Saving rows is for admins (see the README's sign-in paragraph); everyone signed in
 can chat, attach documents and see a draft, and the draft tells non-admins to pass it to an admin.
 `READ_ONLY=1` (any value except empty, `0`, `false` or `no`) switches the write routes off for
-everyone. `/api/chat` has no rate limit (each question costs LLM credit, and anyone can register)
+everyone. `/api/chat` has no rate limit (each question costs LLM credit; only accounts admins made can ask)
 and `/api/extract` reads files up to 15 MB.
 
 ## Data entry
