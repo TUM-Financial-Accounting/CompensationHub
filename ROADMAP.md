@@ -28,8 +28,13 @@ only what is open.
 - Review the NAICS codes in `data/reference/industries.csv` (none of the 164 rows is reviewed
   yet) and settle the other curation decisions in [`docs/data.md`](docs/data.md#needs-a-decision).
 - Assistant: run the 28 demo questions as an automatic test (needs a decision on how strict
-  "correct" is); run one full 2025 remuneration report through *Attach* and save it; test with
-  `openai:gpt-5-mini` (no OpenAI key yet).
+  "correct" is); test with `openai:gpt-5-mini` (no OpenAI key yet).
+- 2025 data from the reports ([`docs/assistant.md`](docs/assistant.md#accuracy-on-the-2025-reports)):
+  review the 9 drafts that do not add up to the report's total, the 8 start dates marked
+  (Brenntag's two are wrong) and Beiersdorf (read from page images); decide whether the 42 rows
+  without a grant value of the long-term award are filled by hand or keep the granted-and-owed
+  amount; confirm the 2025 index; get Qiagen's report (the
+  zip has its policy); then `--save`. Compare Gemma with a stronger model on five reports.
 - Hackathon credits: `docs/hackathon/` is now git-ignored, but `docs/peers.md` ("What was taken
   from the six hackathon projects") and the `Method` descriptions in `backend/app/peers.py` still
   name those projects. Decide whether to keep them as credits or reword them.

@@ -56,6 +56,9 @@ Commands:
 - Peer scorecard: `cd backend && uv run python -m app.peers`
 - Prediction scorecard: `cd backend && uv run python -m app.forecast`
 - Red-flag scorecard: `cd backend && uv run python -m app.redflags`
+- Remuneration reports → draft rows: `cd backend && uv run python -m app.reports data/raw/2025/reports --index DAX`
+  (prints what would be added and the reading accuracy on the prior year; `--save` saves the reviewed drafts;
+  [`docs/assistant.md`](docs/assistant.md#how-a-report-is-read))
 - Checks: `cd backend && uv run pytest` · `cd frontend && npx tsc -b && npx oxlint src`
 
 New years, firms and datasets are added as files, not code, or row by row with the **+ Add data**
@@ -71,6 +74,7 @@ backend/app/peers.py     peer benchmark: six peer definitions, statistics, score
 backend/app/forecast.py  pay prediction: fourteen models, seven pay items, backtest, what-if
 backend/app/redflags.py  red flags: four rules, five detectors, planted-anomaly test
 backend/app/entry.py     Add data form: tables, save with rebuild check, plausibility check
+backend/app/reports.py   remuneration-report PDFs → draft rows: page choice, LLM reading, k€ mapping
 backend/app/assistant.py LLM assistant: providers, tools, loop, number check
 backend/app/auth.py      sign in: accounts made by admins, passwords, session cookie, roles
 backend/app/main.py      JSON API, one route per dashboard view
@@ -120,6 +124,7 @@ Every route needs a signed-in user when sign-in is on, except `/api/auth/*` and 
 | `GET /api/tables`, `DELETE /api/tables/{id}/rows/{i}` | tables of the Add data form; delete a hand-entered row (admins) |
 | `POST /api/rows`, `POST /api/rows/check` | save rows to one or more tables in one build (all or nothing; admins; off with `READ_ONLY=1`); check them first |
 | `POST /api/extract` | text of an uploaded PDF or text file, for the assistant |
+| `POST /api/rows/draft` | a remuneration report (PDF) read into draft rows: firm-year and every executive, converted to k€ and checked; nothing saved |
 | `GET /api/feedback`, `POST /api/feedback` | feedback posts and their replies, newest first; post one or a reply under your name, with up to 4 photos (PNG, JPEG, GIF, WebP, 8 MB each) (5 a day, admins unlimited; also with `READ_ONLY=1`; needs `DATABASE_URL`) |
 | `POST /api/feedback/{id}/done` | mark a post as done or open again (admins) |
 | `GET /api/feedback/photos/{id}` | one attached photo, as the image file |
@@ -135,7 +140,8 @@ Interactive docs at `http://localhost:8000/docs`.
   (`hashlib.scrypt`, `hmac`).
   scikit-learn for the peer definitions and the prediction models; the `openai` SDK for the
   assistant (OpenAI, TUM's Morpheus and Ollama all speak its API); SQLite (standard library) as
-  the assistant's read-only query copy; `pypdf` to read attached reports.
+  the assistant's read-only query copy; `pypdf` (with `cryptography` for the encrypted ones) to read reports and `pypdfium2` to
+  render pages whose text garbles digits.
 - **React + Vite + [Observable Plot](https://observablehq.com/plot/)**. Plot is a grammar for
   statistical graphics (bands, facets, beeswarms, heatmaps) that renders plain SVG, so charts
   take the page's fonts and colour tokens and follow light/dark mode. No UI kit, no router:

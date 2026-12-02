@@ -11,8 +11,9 @@ dependencies = [
     "scikit-learn>=1.7.2",
     "openai>=3.35.1",
     "python-dotenv>=1.2.3",
-    "pypdf>=6.21.1",
+    "pypdf[crypto]>=6.21.1",
     "psycopg[binary]>=3.2",
+    "pypdfium2>=5.15.2",
 ]
 
 [dependency-groups]

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 
-import { clearCache, readDataUrl, send, useApi, type DataColumn, type DataTable, type Draft, type Extracted, type Finding, type FirmListItem, type RowFindings } from '../api'
+import { clearCache, readDataUrl, send, useApi, type DataColumn, type DataTable, type Draft, type Extracted, type Finding, type FirmListItem, type ReportDraft, type RowFindings } from '../api'
 import { MAX_UPLOAD, describe, useChat } from '../chat'
 import { X } from '../icons'
 import { useScrollLock } from '../lock'
@@ -200,25 +200,37 @@ function Editor({ tables, reload }: { tables: DataTable[]; reload: () => void })
 }
 
 
-/** The assistant reads an attached report or pasted figures and drafts the rows; they are checked, edited and
- *  saved here. Shares the conversation with the Assistant page. */
+/** A remuneration report (PDF) becomes a draft at once: the backend picks the pages with the pay tables, the model
+ *  copies every executive's amounts, Python converts and checks them. Text files and pasted figures go to the
+ *  assistant, which shares its conversation with the Assistant page. The draft is checked, edited and saved here. */
 function FromDocument() {
   const chat = useChat()
   const [text, setText] = useState('')
   const [attachment, setAttachment] = useState<Extracted>()
   const [reading, setReading] = useState<string>()
+  const [drafting, setDrafting] = useState(false)
+  const [notes, setNotes] = useState<Finding[]>()
   const model = chat.setup?.models.find((m) => m.id === chat.model)
   const last = chat.turns[chat.turns.length - 1]
 
   async function attach(f: File) {
     if (f.size > MAX_UPLOAD) return setReading(`${f.name} is larger than 15 MB.`)
-    setReading(`Reading ${f.name}…`)
+    const pdf = f.name.toLowerCase().endsWith('.pdf')
+    setReading(pdf ? `Reading ${f.name}: finding the pay tables, then ${chat.model} copies every executive's amounts. A first reading takes 3–10 minutes.` : `Reading ${f.name}…`)
+    setNotes(undefined)
+    setDrafting(pdf)
     try {
       const data = (await readDataUrl(f)).split(',')[1] ?? ''
-      setAttachment(await send<Extracted>('POST', '/extract', { name: f.name, data }))
+      if (pdf) {
+        const d = await send<ReportDraft>('POST', '/rows/draft', { name: f.name, data, model: chat.model })
+        chat.setDraft({ changes: d.changes, checks: d.checks })
+        setNotes(d.notes)
+      } else setAttachment(await send<Extracted>('POST', '/extract', { name: f.name, data }))
       setReading(undefined)
     } catch (e) {
       setReading((e as Error).message)
+    } finally {
+      setDrafting(false)
     }
   }
 
@@ -226,8 +238,8 @@ function FromDocument() {
   return (
     <>
       <p>
-        Attach a remuneration report (PDF or text) or paste the figures. The assistant ({chat.model || 'no model'}) drafts the rows; nothing is saved before you
-        click Save.
+        Attach a remuneration report (PDF): every executive of the report and the firm-year are filled in with {chat.model || 'no model'}, converted to k€ and checked.
+        Or attach a text file or paste figures and ask the assistant. Nothing is saved before you click Save.
       </p>
       {!model?.available && <p className="callout">No assistant model is available: add a provider key to backend/.env and restart the backend.</p>}
       <form
@@ -244,14 +256,18 @@ function FromDocument() {
           <input
             type="file"
             accept=".pdf,.txt,.md,.csv"
-            disabled={chat.busy}
+            disabled={chat.busy || drafting || !model?.available}
             onChange={(e) => {
               const f = e.target.files?.[0]
               e.target.value = ''
               if (f) attach(f)
             }}
           />
-          {(attachment || reading) && <span className="help">{attachment ? describe(attachment) : reading}</span>}
+          {(attachment || reading) && (
+            <span className="help" role={drafting ? 'status' : undefined}>
+              {attachment ? describe(attachment) : reading}
+            </span>
+          )}
         </label>
         <label className="field wide">
           <span>{chat.draft ? 'Change the draft' : 'What to add'}</span>
@@ -263,13 +279,26 @@ function FromDocument() {
               Stop
             </button>
           ) : (
-            <button type="submit" className="button primary" disabled={!model?.available || (!text.trim() && !attachment)}>
+            <button type="submit" className="button primary" disabled={drafting || !model?.available || (!text.trim() && !attachment)}>
               {chat.draft ? 'Ask the assistant' : 'Draft the rows'}
             </button>
           )}
         </div>
       </form>
       {last?.role === 'assistant' && <Answer t={last} />}
+      {notes && chat.draft && notes.length > 0 && (
+        <section className="subchart" aria-label="How the report was read">
+          <h3>How the report was read</h3>
+          <ul className="findings">
+            {notes.map((n, i) => (
+              <li key={i} className={n.level}>
+                <span className="level">{n.level}</span>
+                <span>{n.message}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {chat.draft && <DraftEditor draft={chat.draft} />}
       {chat.notice && (
         <p className="status ok" role="status">

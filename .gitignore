@@ -1,6 +1,7 @@
 # raw data stays out of git (CLAUDE.md); caches rebuild themselves
 data/raw/
 data/cache/
+data/*.zip
 
 node_modules/
 dist/

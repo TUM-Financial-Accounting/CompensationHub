@@ -25,7 +25,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from psycopg.rows import dict_row
 
-from . import assistant, auth, entry, reference
+from . import assistant, auth, entry, reference, reports
 from . import schemas as s
 from .forecast import BAND, HORIZONS, MODEL_IDS, MODELS, TARGETS, get_forecasts, what_if
 from .panel import COMPONENTS, ROOT, Panel, get_panel
@@ -754,6 +754,18 @@ def extract(body: s.Document):
         return entry.extract_text(body.name, base64.b64decode(body.data))
     except Exception as e:
         raise HTTPException(422, f"Could not read {body.name}: {e}") from e
+
+
+@app.post("/api/rows/draft", response_model=s.ReportDraft)
+def draft_rows(body: s.DraftRequest):
+    """Draft the Add data rows of a remuneration report (PDF): the pages with the pay tables are
+    picked by keyword, one LLM call copies every executive's amounts as printed, Python converts
+    them to k€ and maps them to the panel's components, and every row is checked. Nothing is
+    saved; the draft opens in Add data for review."""
+    try:
+        return reports.draft(body.name, base64.b64decode(body.data), body.model)
+    except Exception as e:  # unreadable PDF, LLM unreachable or no usable JSON
+        raise HTTPException(422, f"Could not draft rows from {body.name}: {e}") from e
 
 
 @app.delete("/api/tables/{table_id}/rows/{index}", response_model=s.DataTable)

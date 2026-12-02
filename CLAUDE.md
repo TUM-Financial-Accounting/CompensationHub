@@ -26,6 +26,9 @@ scorecards and checks), `docs/data.md` before touching data logic, `ROADMAP.md` 
 - **Assistant** (`assistant.py`, `docs/assistant.md`): the LLM picks tools, Python computes;
   every new GET route is reachable through the `api` tool, so keep route docstrings meaningful.
   Writes go only through the Add data routes (`entry.py`), which rebuild the panel before keeping a row.
+- **Report reading** (`reports.py`, `docs/assistant.md`): the LLM copies amounts as printed;
+  Python parses, converts to k€ and maps report items to components (`KINDS`). A draft is never
+  saved unread: it goes through Add data or `--save` after review, with the panel build as check.
 - **Data layers:** format-specific cleaning in its adapter (`backend/app/sources/`), cross-source
   logic in `panel.py`, curated knowledge in `data/reference/*.csv` (aliases, KPI categories,
   value overrides) — never as constants in code. Every fix gets an `issue(...)` entry so it

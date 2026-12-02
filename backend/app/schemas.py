@@ -904,6 +904,18 @@ class Document(BaseModel):
     data: Annotated[str, StringConstraints(max_length=MAX_DOCUMENT)]  # file content, base64
 
 
+class DraftRequest(Document):
+    model: str | None = None  # provider:model; default: the assistant's default model
+
+
+class ReportDraft(BaseModel):
+    changes: list[TableRows]  # a firm-year (if missing) and every executive of the report
+    checks: list[RowFindings]
+    notes: list[Finding]      # pages read, unit, totals that do not add up, the model's doubts
+    pages: list[int]          # report pages sent to the LLM
+    model: str
+
+
 class Extracted(BaseModel):
     name: str
     text: str                # PDF pages are marked "[page n]"

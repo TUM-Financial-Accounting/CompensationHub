@@ -460,6 +460,7 @@ export interface ChatSetup { models: { id: string; available: boolean; default: 
 export interface ChatMessage { role: 'user' | 'assistant'; content: string }
 export interface ChartSpec { title: string; kind: 'line' | 'bar' | 'dot'; x: string; y: string; color: string | null; rows: Record<string, string | number | null>[] }
 export interface Draft { changes: TableRows[]; checks: RowFindings[] }
+export interface ReportDraft extends Draft { notes: Finding[]; pages: number[]; model: string }
 export type ChatEvent =
   | { type: 'thinking'; text: string }
   | ({ type: 'draft' } & Draft)

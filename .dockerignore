@@ -6,3 +6,6 @@ reports
 .git
 docs/hackathon
 data/cache
+# report archives and PDFs: read by app.reports offline, not needed by the server
+data/*.zip
+data/raw/*/reports

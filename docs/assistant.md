@@ -111,16 +111,128 @@ the file and its CSV header.
 
 ### Adding data from a document
 
-Open **+ Add data → From a document (AI)** and attach a PDF or paste the figures; the Assistant's
-own **Attach** does the same, and the draft then waits in Add data (text files work
-too; up to 15 MB, the first 120,000 characters are read, pages are marked so the source can
-cite them). The assistant maps the report's terms to the canonical columns (e.g.
-Festvergütung → fixed, Performance Share Units → lti), converts € or T€ to k€, adds a
-firm-year if the data has none, and calls `propose_rows`. The draft shows each row with its
-check (forecast range, board ratio, peers, pay mix, typos). Edit cells directly or ask for
-changes; **Save to the data** saves the whole draft in one panel build (all or nothing) and
-the dashboard updates like after the form. Tested 21 Oct 2026 with Qwen on an SAP excerpt:
-draft with firm-year, € → k€, checks, then a redraft on "change the annual bonus to 3,1 Mio €".
+Open **+ Add data → From a document (AI)** and attach a remuneration report (PDF, up to 15 MB):
+the draft fills itself in, with the firm-year if the panel has none and one row per executive,
+converted to k€ and checked, in one to five minutes. Text files and pasted figures still go to
+the assistant, which also changes a draft on request ("row 2 is the CFO"). Nothing is saved
+before **Save to the data**, which saves the whole draft in one panel build (all or nothing).
+The Assistant's own **Attach** sends the document to the chat, as before.
+
+### How a report is read
+
+Code: `backend/app/reports.py`, route `POST /api/rows/draft`, and a command for a whole year:
+
+```bash
+cd backend && uv run python -m app.reports data/raw/2025/reports --index DAX
+```
+
+1. **Pages.** pypdf in layout mode keeps a table's columns aligned, so the model can tell the
+   fiscal year's column from the prior year's and the target's. Where layout mode gives no text
+   (RWE, Henkel 2025) the plain text is used; glyph names of fonts without a Unicode map
+   (`/uni0056`, GEA 2025) are decoded; lines on more than half the pages (running headers,
+   Henkel's navigation bar) are dropped. 13 of the 39 reports of 2025 are encrypted, which
+   needs the `cryptography` package.
+2. **Chunks.** One page is one chunk. A page scores by the words of a pay table (granted and
+   owed, base salary, fringe benefits, STI, LTI, pension, T€, board titles; supervisory-board
+   fees count against it) and by how dense it is in numbers. The best pages are read, up to
+   40,000 characters (about 15k tokens): 6–20 of a report's 25–260 pages. A page between two
+   chosen ones is read too: a table running over three pages (Henkel 2025) has a middle page of
+   bare numbers. No embeddings: §162 AktG fixes the words of these tables, so keywords find them.
+3. **Reading.** One LLM call over those pages transcribes, per executive, **every line** of
+   the granted-and-owed table: label as printed, fiscal-year amount, prior-year amount, and a
+   kind (fixed, fringe, pension, sti, sti_deferred, mti, lti, one_time, total, subtotal); plus
+   the grant value of the long-term award and pension cost shown outside the table, the role
+   and the dates of joining or leaving. Where no grant value was read, a **second, smaller
+   call** over the pages of the grant tables (scored by other words: Zuteilungswert,
+   Zielbetrag, fair value at grant, target or contractual pay) asks only for the value granted
+   per executive and year.
+   The model copies; it does not add, convert or decide a
+   component's amount. Where the PDF's text garbles digits (fonts without a usable Unicode
+   map: "2%25" or "/two.tf%/two.tf" for 2025, E.ON and Vonovia 2025), or scrambles every letter
+   (no page has the words of a pay table: Beiersdorf 2025), the pages go to the model as images instead
+   (pypdfium2, 110 dpi). The reply is streamed, because Morpheus' gateway ends a request after
+   about five silent minutes (504), and at most three calls run at once (more time out).
+4. **Converting**, in Python: numbers in German or English notation (a mark followed by three
+   digits groups thousands, so no guess is needed), the unit to k€ (checked against the size
+   of the base salaries: adidas' table was labelled "b" by the model), footnote marks dropped,
+   lines summed by kind, days in office within the fiscal year (also for years ending in
+   September), and gender, nationality and year of birth from the executive's earlier years.
+   The role, too, where the model found none: many tables call the CFO only "member of the
+   board" (9 of the 2025 reports, BASF among them). A deputy chair ("stellv. Vorsitzender") is
+   neither CEO nor CFO unless the title names finance; the model read three of them as one.
+   A member whose title names finance ("Group Finance and Controlling") is the CFO. A row without a base salary and without a
+   date of joining or leaving is a former member paid for earlier years (RWE 2025) and is left
+   out. A new executive counted as on the board all year is marked for a look at the start
+   date (Brenntag 2025: the model read 1 January for members who joined in April and September).
+5. **Checking against the printed total.** The lines must add up to the table's own §162 total
+   (2 %, at least 3 k€). If they do not, or only roughly, Python drops the smallest set of
+   lines that are not part of that total and makes the rest add up exactly (0.2 %): a heading
+   that carries the sum of the items below it (DHL's "Mehrjährige variable Vergütung"), pension
+   shown below the total (BASF), or a deduction the total leaves out (Volkswagen's pay waiver
+   2025). Of several lines read as a total, the one the lines add up to counts. If the lines
+   still miss the total, that executive's page is **read again** with the mismatch stated, and
+   the new reading is kept only if it adds up. What still misses is marked in the draft, with
+   the page to check (only a page that was read: the model sometimes gives the page number
+   printed in the report). A name that the PDF's text does not contain is marked as possibly
+   made up: on Beiersdorf's scrambled text the model once invented a company and its board.
+6. **Mapping** (`KINDS`), so that 2025 rows mean what the 2022–2024 rows (DSW study) mean:
+
+   | Line kind | Component |
+   |---|---|
+   | base salary | `fixed` |
+   | fringe benefits, other fixed pay, pension items inside the §162 table | `other` |
+   | cash part of the year's bonus | `sti` |
+   | deferred parts of the year's bonus (shares, later years); multi-year cash bonus | `mti` |
+   | long-term award **granted** in the year (grant or target value) | `lti`; without one, the granted-and-owed long-term pay (`lti_owed`), with a warning |
+   | pension cost outside the §162 total | `pension` |
+   | severance, sign-on, compensation for forfeited pay | `one_time` |
+
+   DSW counts the long-term award at grant, not the tranche that vested in the year: BASF's
+   CEO 2024 has 2,697 k€ in the panel, where the report's granted-and-owed table shows
+   1,609 k€. DSW's own grant valuation is not always the report's target value (SAP's CEO
+   2024: 4,778 k€ in the panel, 4,440 k€ target), so `lti` stays the least comparable
+   component across 2024/25. DSW's `sti` is the cash part of the bonus only (Continental,
+   Deutsche Börse, DHL 2024).
+7. **Add data checks** of every row (forecast range, board, peers, pay mix, typos).
+
+The model's reading of a PDF is kept in `data/cache/reports/`, by the file's bytes, the model
+and the prompts: the same report uploaded again opens at once with the same numbers (the draft
+says so), and converting again after a code change costs no LLM call. A changed prompt reads
+again; to read a report again anyway, delete its file there or use `--redo`.
+The command reads every PDF of a folder (`--images` sends the pages as images) and writes the
+draft for review next to each PDF (`<report>.draft.json`). It prints what would be added and what to check, and scores the
+prior-year columns against the panel, which is the accuracy check below. `--save` saves every
+draft without errors in one panel build; review the drafts first.
+`reports/analyse2025.py` (git-ignored) turns the drafts into a list of every row with its
+status for review.
+
+### Accuracy on the 2025 reports
+
+Run on 1–2 Dec 2026 over the 39 PDFs of `data/raw/2025/reports/` with
+`morpheus:google/gemma-4-31B-it`: 38 reports drafted, 242 executive-years. Qiagen's file is the
+remuneration policy, without figures, and is refused. 233 rows add up to their report's §162
+total (17 after a second reading); 9 are marked, and 8 new members for their start date (two
+of them wrong: Brenntag). The grant value of the long-term award was read for 200 rows. The batch takes 1.5 hours (three requests at a time; six overload Morpheus);
+one report in the dashboard takes 5–10 minutes.
+
+The prior-year columns of the 2025 reports were scored against the panel's 2024 rows (DSW),
+174 executives. A miss is either a reading error or a different definition in the DSW study:
+
+| Component | Within 1 % | Within 10 % |
+|---|---|---|
+| fixed | 97 % | 97 % |
+| one_time | 95 % | 95 % |
+| pension | 81 % | 82 % |
+| other | 79 % | 82 % |
+| sti | 70 % | 78 % (DSW sometimes leaves out deferred parts: SAP's CEO 3,045 k€ vs. 3,382 k€ in the report) |
+| mti | 60 % | 60 % |
+| lti | 41 % | 45 %; 72 % where a grant value was read, 11 % where the granted-and-owed amount stands in |
+
+The pay forecasts for 2025, saved before any 2025 data, put 78 % of the 149 full-year rows that
+add up inside their 80 % range (median deviation 7 %). Known gaps: E.ON, Vonovia and
+Beiersdorf embed fonts whose text extracts garbled or scrambled, so they are read from page
+images (Beiersdorf's 2024 columns agree less with DSW). Two readings of one report can differ;
+the check against the printed total marks the difference.
 
 ### Checking a new row
 

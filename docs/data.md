@@ -74,6 +74,7 @@ not distort medians; pay-mix shares also require all five components to be repor
 | You have | Do | Code change |
 |---|---|---|
 | A new DSW study year | Put the workbook(s) in `data/raw/<year>/`, restart the backend | none, if the DSW keeps its column names |
+| A year of remuneration reports (PDF) | `uv run python -m app.reports data/raw/<year>/reports --index DAX`, review the drafts, then `--save` ([`assistant.md`](assistant.md#how-a-report-is-read)) | none |
 | A few executive-years or firm-years (e.g. one 2025 report) | **+ Add data** in the dashboard: rows go to `data/raw/manual/` in the canonical columns, each with its source; every save is checked by a full build ([`assistant.md`](assistant.md#data-entry)) | none |
 | A firm under another name | Add `alias,name` to `firm_aliases.csv` | none |
 | A firm's industry | A row `firm,naics,reviewed,note` in `industries.csv` with a six-digit NAICS 2022 code (the build stops on a code not in `naics_2022.csv`) | none: used by the industry peer groups |
